@@ -1,0 +1,6 @@
+ShorelandsCatalogueSteam.dll is an unmodified Valve Steamworks redistributable (steam_api64.dll), renamed to keep the catalogue browser integration separate from other plugins.
+Copyright Valve Corporation. All rights reserved.
+Source distribution: https://github.com/rlabrecque/Steamworks.NET/blob/master/com.rlabrecque.steamworks.net/Plugins/steam_api64.dll
+SHA-256: e6d9bafb9a41e42fba7b21553db49f8719027af3f0deb23ff86cfc44d60e776d
+The included Steamworks.NET license identifies the source repository and its MIT-licensed wrapper code; it does not relicense Valve's redistributable.
+BepInEx, Harmony, Unity and Shorelands game assemblies are not included.
