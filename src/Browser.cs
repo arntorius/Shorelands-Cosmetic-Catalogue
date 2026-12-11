@@ -48,7 +48,7 @@ namespace ShorelandsCatalogue
      if(pipe==0||surface==IntPtr.Zero)throw new InvalidOperationException("Steam HTML Surface is not available in this Steam session.");
     }
     if(!surfaceReady){if(!Native.SteamAPI_ISteamHTMLSurface_Init(surface))throw new InvalidOperationException("Steam HTML Surface could not initialize.");surfaceReady=true;}
-    pending=Native.SteamAPI_ISteamHTMLSurface_CreateBrowser(surface,"ShorelandsCatalogue/0.3.0","");
+    pending=Native.SteamAPI_ISteamHTMLSurface_CreateBrowser(surface,"ShorelandsCatalogue/0.3.1","");
     if(pending==0)throw new InvalidOperationException("Steam did not create a browser.");
     deadline=Time.realtimeSinceStartupAsDouble+25;Status="Connecting…";
    }
