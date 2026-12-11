@@ -41,15 +41,23 @@ namespace ShorelandsCatalogue
    foreach(var c in value)if(c<'0'||c>'9')return false;
    return int.TryParse(value,out id)&&id>=0;
   }
-  public static bool CosmeticTitle(string title,out int id)
+  public static bool CosmeticTitle(string title,out int id)=>SequencedTitle(title,"ShorelandsCatalogue:select:",out id);
+  public static bool ColourRequestTitle(string title,out int request)=>SequencedTitle(title,"ShorelandsCatalogue:pick-colour:",out request);
+  public static bool ColourCancelTitle(string title,out int request)=>SequencedTitle(title,"ShorelandsCatalogue:cancel-colour:",out request);
+  static bool SequencedTitle(string title,string prefix,out int id)
   {
    id=-1;
-   const string prefix="ShorelandsCatalogue:select:";
    if(title==null||!title.StartsWith(prefix,StringComparison.Ordinal))return false;
    var parts=title.Substring(prefix.Length).Split(':');
    if(parts.Length!=2||parts[0].Length==0||parts[0].Length>10||parts[1].Length==0||parts[1].Length>10)return false;
    foreach(var part in parts)foreach(var c in part)if(c<'0'||c>'9')return false;
    return int.TryParse(parts[0],out id)&&id>=0&&uint.TryParse(parts[1],out var serial);
+  }
+  public static bool ValidColour(string hex)
+  {
+   if(hex==null||hex.Length!=7||hex[0]!='#')return false;
+   for(int i=1;i<hex.Length;i++)if(!(hex[i]>='0'&&hex[i]<='9'||hex[i]>='A'&&hex[i]<='F'||hex[i]>='a'&&hex[i]<='f'))return false;
+   return true;
   }
   public static bool ValidSize(uint width,uint height){return width>0&&height>0&&width<=2560&&height<=1600&&(long)width*height*4<=16777216;}
  }

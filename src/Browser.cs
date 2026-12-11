@@ -19,6 +19,8 @@ namespace ShorelandsCatalogue
   public event Action<IntPtr,uint,uint> Paint;
   public event Action<bool> FocusChanged;
   public event Action<int> CosmeticSelected;
+  public event Action<int> PickColourRequested;
+  public event Action<int> PickColourCancelled;
   public string Status {get;private set;}="Ready";
   public uint Width=>width;
   public uint Height=>height;
@@ -46,7 +48,7 @@ namespace ShorelandsCatalogue
      if(pipe==0||surface==IntPtr.Zero)throw new InvalidOperationException("Steam HTML Surface is not available in this Steam session.");
     }
     if(!surfaceReady){if(!Native.SteamAPI_ISteamHTMLSurface_Init(surface))throw new InvalidOperationException("Steam HTML Surface could not initialize.");surfaceReady=true;}
-    pending=Native.SteamAPI_ISteamHTMLSurface_CreateBrowser(surface,"ShorelandsCatalogue/0.2.1","");
+    pending=Native.SteamAPI_ISteamHTMLSurface_CreateBrowser(surface,"ShorelandsCatalogue/0.3.0","");
     if(pending==0)throw new InvalidOperationException("Steam did not create a browser.");
     deadline=Time.realtimeSinceStartupAsDouble+25;Status="Connecting…";
    }
@@ -106,12 +108,18 @@ namespace ShorelandsCatalogue
      if(message.Size>=16&&Layout.AllowedUrl(Native.Text(Marshal.ReadIntPtr(message.Data,8)),home))
      {
       pageReady=true;
-      Script("if(!window.__shorelandsBridge){window.__shorelandsBridge=true;var serial=0;window.addEventListener('shorelands-cosmetic-selected',function(e){var id=e.detail&&e.detail.id;if(Number.isInteger(id)&&id>=0&&id<=2147483647){serial=(serial+1)>>>0;document.title='ShorelandsCatalogue:select:'+id+':'+serial;}});}window.dispatchEvent(new Event('shorelands-bridge-ready')); ");
+      Script("if(!window.__shorelandsBridge){window.__shorelandsBridge=true;var serial=0;window.addEventListener('shorelands-cosmetic-selected',function(e){var id=e.detail&&e.detail.id;if(Number.isInteger(id)&&id>=0&&id<=2147483647){serial=(serial+1)>>>0;document.title='ShorelandsCatalogue:select:'+id+':'+serial;}});window.addEventListener('shorelands-pick-colour',function(e){var id=e.detail&&e.detail.requestId;if(Number.isInteger(id)&&id>=0&&id<=2147483647){serial=(serial+1)>>>0;document.title='ShorelandsCatalogue:pick-colour:'+id+':'+serial;}});window.addEventListener('shorelands-cancel-colour-pick',function(e){var id=e.detail&&e.detail.requestId;if(Number.isInteger(id)&&id>=0&&id<=2147483647){serial=(serial+1)>>>0;document.title='ShorelandsCatalogue:cancel-colour:'+id+':'+serial;}});}window.__shorelandsFeatures={colourPicker:true};window.dispatchEvent(new Event('shorelands-bridge-ready')); ");
       SendSelection();
      }
      break;
     case 4508:
-     if(pageReady&&message.Size>=16&&Layout.CosmeticTitle(Native.Text(Marshal.ReadIntPtr(message.Data,8)),out var titleId))SelectedInCatalogue(titleId);
+     if(pageReady&&message.Size>=16)
+     {
+      var title=Native.Text(Marshal.ReadIntPtr(message.Data,8));
+      if(Layout.CosmeticTitle(title,out var titleId))SelectedInCatalogue(titleId);
+      else if(Layout.ColourRequestTitle(title,out var colourRequest)){if(PickColourRequested!=null)PickColourRequested.Invoke(colourRequest);else ColourPickResult(colourRequest,null,1);}
+      else if(Layout.ColourCancelTitle(title,out var cancelledRequest))PickColourCancelled?.Invoke(cancelledRequest);
+     }
      break;
     case 4507:case 4521:
      if(message.Size>=16)External(Native.Text(Marshal.ReadIntPtr(message.Data,8)));
@@ -146,6 +154,12 @@ namespace ShorelandsCatalogue
    if(queuedCosmetic<0||handle==0||!pageReady)return;
    var id=queuedCosmetic;queuedCosmetic=-1;
    Script("window.__shorelandsPendingCosmetic="+id.ToString(System.Globalization.CultureInfo.InvariantCulture)+";window.dispatchEvent(new CustomEvent('shorelands-select-cosmetic',{detail:{id:window.__shorelandsPendingCosmetic}}));");
+  }
+  public void ColourPickResult(int request,string hex,int code)
+  {
+   if(request<0)return;
+   var colour=Layout.ValidColour(hex)?"'"+hex.ToUpperInvariant()+"'":"null";
+   Script("window.dispatchEvent(new CustomEvent('shorelands-colour-picked',{detail:{requestId:"+request.ToString(System.Globalization.CultureInfo.InvariantCulture)+",hex:"+colour+",code:"+(code==0&&colour!="null"?"0":code==1?"1":"2")+"}}));");
   }
   public void StatueResult(int code)
   {

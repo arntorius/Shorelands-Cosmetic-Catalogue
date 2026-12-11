@@ -9,19 +9,24 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 namespace ShorelandsCatalogue
 {
  public sealed class CatalogueWindow : MonoBehaviour, IMenu
  {
   Browser browser;
+  GameColourPicker colourPicker;
+  TMP_FontAsset catalogueFont;
   RectTransform panel,view;
   RawImage image;
   TextMeshProUGUI status;
   Texture2D texture;
   byte[] pixels;
   Keyboard subscribed;
+  InputAction outsideClick;
+  InputSystemUIInputModule uiInput;
+  readonly PointerButtons pointerButtons=new PointerButtons();
   readonly List<KeyValuePair<Key,uint>> keys=new List<KeyValuePair<Key,uint>>();
   bool focused,sendWasEnabled;
   public static bool BrowserFocused {get;private set;}
@@ -30,7 +35,7 @@ namespace ShorelandsCatalogue
   public bool IsOpen=>gameObject.activeSelf;
   internal void Build(Browser backend,TMP_FontAsset font)
   {
-   browser=backend;browser.Paint+=OnPaint;browser.FocusChanged+=OnFocus;
+   catalogueFont=font;browser=backend;browser.PickColourRequested+=BeginColourPick;browser.PickColourCancelled+=CancelColourPick;browser.Paint+=OnPaint;browser.FocusChanged+=OnFocus;
    var canvas=gameObject.AddComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=250;
    gameObject.AddComponent<GraphicRaycaster>();
    panel=Child("CataloguePanel",transform);panel.anchorMin=panel.anchorMax=panel.pivot=new Vector2(.5f,.5f);
@@ -68,7 +73,8 @@ namespace ShorelandsCatalogue
   {
    gameObject.SetActive(true);EscapeMenus.Opened(this);ClampPanel();Canvas.ForceUpdateCanvases();SizeBrowser();browser.Open((uint)Mathf.Max(1,view.rect.width),(uint)Mathf.Max(1,view.rect.height));
   }
-  public void Close(){SetFocus(false);if(browser!=null)browser.Hide();EscapeMenus.Closed(this);gameObject.SetActive(false);}
+  public void Close(){if(colourPicker!=null&&colourPicker.gameObject.activeSelf){colourPicker.Cancel();return;}ForceClose();}
+  internal void ForceClose(){colourPicker?.Cancel();SetFocus(false);if(browser!=null)browser.Hide();EscapeMenus.Closed(this);gameObject.SetActive(false);}
   void ClampPanel()
   {
    panel.sizeDelta=new Vector2(Mathf.Clamp(panel.sizeDelta.x,Mathf.Min(560,Screen.width-16),Mathf.Min(2300,Screen.width-16)),Mathf.Clamp(panel.sizeDelta.y,Mathf.Min(300,Screen.height-16),Mathf.Min(1500,Screen.height-16)));
@@ -79,16 +85,19 @@ namespace ShorelandsCatalogue
   {
    ClampPanel();SizeBrowser();
    var keyboard=Keyboard.current;
+   if(colourPicker!=null&&colourPicker.gameObject.activeSelf)
+   {
+    if(keyboard!=null&&keyboard.escapeKey.wasPressedThisFrame||UnityEngine.InputSystem.Gamepad.current?.buttonEast.wasPressedThisFrame==true)
+    {
+     typeof(SettingsMenu).GetField("escapeUsedOnFrame",BindingFlags.Static|BindingFlags.NonPublic)?.SetValue(null,Time.frameCount);colourPicker.Cancel();
+    }
+    return;
+   }
    if(subscribed!=keyboard){if(subscribed!=null)subscribed.onTextInput-=OnText;subscribed=keyboard;if(subscribed!=null)subscribed.onTextInput+=OnText;}
    if(keyboard!=null&&keyboard.escapeKey.wasPressedThisFrame){typeof(SettingsMenu).GetField("escapeUsedOnFrame",BindingFlags.Static|BindingFlags.NonPublic)?.SetValue(null,Time.frameCount);Close();return;}
-   var mouse=Mouse.current;
-   if(mouse!=null)
-   {
-    var point=mouse.position.ReadValue();bool inside=RectTransformUtility.RectangleContainsScreenPoint(view,point,null);
-    if(inside||mouse.leftButton.isPressed||mouse.rightButton.isPressed||mouse.middleButton.isPressed)MovePointer(point);else browser.Move(-1,-1);
-    if(mouse.leftButton.wasPressedThisFrame&&!inside)SetFocus(false);
-    if(mouse.leftButton.wasReleasedThisFrame)browser.Up(0);if(mouse.rightButton.wasReleasedThisFrame)browser.Up(1);if(mouse.middleButton.wasReleasedThisFrame)browser.Up(2);
-   }
+   UpdateUiFocus();
+   var selected=EventSystem.current?.currentSelectedGameObject;
+   if(focused&&selected!=null&&!selected.transform.IsChildOf(transform))SetFocus(false);
    if(focused&&keyboard!=null)
    {
     int modifiers=Modifiers();
@@ -108,8 +117,32 @@ namespace ShorelandsCatalogue
    if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(view,screen,null,out var p))return;
    int x=Mathf.RoundToInt((p.x-view.rect.xMin)/view.rect.width*browser.Width);int y=Mathf.RoundToInt((view.rect.yMax-p.y)/view.rect.height*browser.Height);browser.Move(x,y);
   }
-  internal void Press(int button,Vector2 point){if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);MovePointer(point);SetFocus(true);browser.Down(button);}
-  internal void Scroll(float amount){browser.Wheel(Mathf.RoundToInt(amount*35));}
+  void UpdateUiFocus()
+  {
+   var module=EventSystem.current?.currentInputModule as InputSystemUIInputModule;
+   var action=module?.leftClick?.action;
+   if(outsideClick==action)return;
+   if(outsideClick!=null)outsideClick.performed-=OutsideClick;
+   outsideClick=action;uiInput=module;
+   if(outsideClick!=null)outsideClick.performed+=OutsideClick;
+  }
+  void OutsideClick(InputAction.CallbackContext context)
+  {
+   if(pointerButtons.Any||!focused||!context.ReadValueAsButton()||uiInput?.point?.action==null)return;
+   if(!RectTransformUtility.RectangleContainsScreenPoint(panel,uiInput.point.action.ReadValue<Vector2>(),null))SetFocus(false);
+  }
+  internal void PointerMove(int pointer,Vector2 point){if(pointerButtons.Accepts(pointer))MovePointer(point);}
+  internal void PointerExit(int pointer){if(!pointerButtons.Any)browser.Move(-1,-1);}
+  internal void Press(int pointer,int button,Vector2 point)
+  {
+   if(!pointerButtons.Press(pointer,button))return;
+   if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);
+   MovePointer(point);SetFocus(true);browser.Down(button);
+  }
+  internal void Release(int pointer,int button,Vector2 point){if(!pointerButtons.Release(pointer,button))return;MovePointer(point);browser.Up(button);}
+  void ReleasePointers(){pointerButtons.Clear(button=>browser?.Up(button));}
+
+  internal void Scroll(int pointer,float amount){if(pointerButtons.Accepts(pointer))browser.Wheel(Mathf.RoundToInt(amount*35));}
   void SetFocus(bool on){if(browser!=null)browser.Focus(on);else OnFocus(false);}
   void OnFocus(bool on)
   {
@@ -125,29 +158,52 @@ namespace ShorelandsCatalogue
     if(focusGame!=null&&focusGame==GameManager.Instance){if(sendWasEnabled&&focusGame.inputSystem!=null)focusGame.inputSystem.Chat.Send.Enable();}
     focusGame=null;
     foreach(var key in keys)browser.Key(key.Value,0,false);
+    ReleasePointers();
     browser.Up(0);browser.Up(1);browser.Up(2);
    }
   }
-  internal void LoseFocus(){SetFocus(false);}
+  void BeginColourPick(int request)
+  {
+   if(!IsOpen||colourPicker!=null&&colourPicker.gameObject.activeSelf){browser.ColourPickResult(request,null,1);return;}
+   SetFocus(false);ReleasePointers();panel.gameObject.SetActive(false);
+   if(colourPicker==null)
+   {
+    var rect=Child("GameColourPicker",transform);rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
+    colourPicker=rect.gameObject.AddComponent<GameColourPicker>();
+   }
+   colourPicker.transform.SetAsLastSibling();colourPicker.Begin(this,browser,catalogueFont,request);
+  }
+  void CancelColourPick(int request){if(colourPicker!=null&&colourPicker.Request==request)colourPicker.Cancel();}
+  internal void EndColourPick(){if(panel!=null)panel.gameObject.SetActive(true);if(gameObject.activeInHierarchy)SetFocus(true);}
+  internal void LoseFocus(){colourPicker?.Cancel();SetFocus(false);}
   void OnPaint(IntPtr pointer,uint width,uint height)
   {
    int size=checked((int)(width*height*4));
    if(texture==null||texture.width!=width||texture.height!=height){if(texture!=null)Destroy(texture);texture=new Texture2D((int)width,(int)height,TextureFormat.BGRA32,false){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};pixels=new byte[size];image.texture=texture;}
    Marshal.Copy(pointer,pixels,0,size);texture.LoadRawTextureData(pixels);texture.Apply(false,false);
   }
-  void OnDisable(){OnFocus(false);EscapeMenus.Closed(this);if(subscribed!=null){subscribed.onTextInput-=OnText;subscribed=null;}}
-  void OnDestroy(){OnFocus(false);EscapeMenus.Closed(this);if(browser!=null){browser.Paint-=OnPaint;browser.FocusChanged-=OnFocus;}if(texture!=null)Destroy(texture);}
+  void OnDisable(){colourPicker?.Cancel();ReleasePointers();if(outsideClick!=null)outsideClick.performed-=OutsideClick;outsideClick=null;uiInput=null;OnFocus(false);EscapeMenus.Closed(this);if(subscribed!=null){subscribed.onTextInput-=OnText;subscribed=null;}}
+  void OnDestroy(){OnFocus(false);EscapeMenus.Closed(this);if(browser!=null){browser.PickColourRequested-=BeginColourPick;browser.PickColourCancelled-=CancelColourPick;browser.Paint-=OnPaint;browser.FocusChanged-=OnFocus;}if(texture!=null)Destroy(texture);}
  }
  [HarmonyPatch(typeof(GameManager),"TextFieldFocused")]
  internal static class CatalogueTypingPatch
  {
   [HarmonyPostfix]static void After(ref bool __result){__result|=CatalogueWindow.BrowserFocused;}
  }
- public sealed class BrowserPointer : MonoBehaviour,IPointerDownHandler,IScrollHandler
+ public sealed class BrowserPointer : MonoBehaviour,IPointerDownHandler,IPointerUpHandler,IPointerMoveHandler,IPointerEnterHandler,IPointerExitHandler,IInitializePotentialDragHandler,IBeginDragHandler,IDragHandler,IEndDragHandler,IScrollHandler
  {
   public CatalogueWindow Window;
-  public void OnPointerDown(PointerEventData e){Window.Press(e.button==PointerEventData.InputButton.Left?0:e.button==PointerEventData.InputButton.Right?1:2,e.position);}
-  public void OnScroll(PointerEventData e){Window.Scroll(e.scrollDelta.y);}
+  static int Button(PointerEventData e)=>e.button==PointerEventData.InputButton.Left?0:e.button==PointerEventData.InputButton.Right?1:2;
+  public void OnPointerDown(PointerEventData e){Window.Press(e.pointerId,Button(e),e.position);}
+  public void OnPointerUp(PointerEventData e){Window.Release(e.pointerId,Button(e),e.position);}
+  public void OnPointerMove(PointerEventData e){Window.PointerMove(e.pointerId,e.position);}
+  public void OnPointerEnter(PointerEventData e){Window.PointerMove(e.pointerId,e.position);}
+  public void OnPointerExit(PointerEventData e){Window.PointerExit(e.pointerId);}
+  public void OnInitializePotentialDrag(PointerEventData e){e.useDragThreshold=false;}
+  public void OnBeginDrag(PointerEventData e){Window.PointerMove(e.pointerId,e.position);}
+  public void OnDrag(PointerEventData e){Window.PointerMove(e.pointerId,e.position);}
+  public void OnEndDrag(PointerEventData e){Window.Release(e.pointerId,Button(e),e.position);}
+  public void OnScroll(PointerEventData e){Window.PointerMove(e.pointerId,e.position);Window.Scroll(e.pointerId,e.scrollDelta.y);}
  }
  public sealed class WindowDrag : MonoBehaviour,IDragHandler
  {

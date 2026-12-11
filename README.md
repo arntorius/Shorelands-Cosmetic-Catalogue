@@ -50,6 +50,9 @@ other top-right buttons, including buttons added by other mods.
 | `X` or `Esc` | Close the window. |
 | Search | Search by cosmetic name, ID or effect. Press Enter to open a cosmetic matched by its ID or an unambiguous name. |
 
+The game’s virtual controller cursor uses the same pointer events as the normal mouse, including button
+release, dragging and scrolling.
+
 Click inside the catalogue before typing. The mod directs keyboard input to the browser while it has focus.
 The catalogue does not pause the game.
 
@@ -67,6 +70,26 @@ The statue and the in-game catalogue share their selected cosmetic:
 Selecting a cosmetic in the in-game catalogue filters the statue's list to that cosmetic and highlights
 it if available. To withdraw or offer it, use the statue's normal buttons. This connection only works
 with the in-game catalogue window.
+
+## Colours and the eyedropper
+
+The catalogue remembers up to 12 recently used colours on this device. Click a swatch under **Recently used**
+to apply the same colour to another cosmetic. You can also enter a HEX value or use the RGB controls.
+
+With catalogue mod **0.3.0 or later** and the updated website, **Pick from game** samples a colour directly
+from Shorelands:
+
+1. Open a cosmetic, choose **Set colour**, then **Pick from game**.
+2. The catalogue window disappears temporarily. Move the normal or controller cursor over the colour you want.
+3. Click to sample it. The catalogue returns with the sampled colour selected.
+4. Click **Save changes** to save it to the shared catalogue.
+
+Right-click, press `Esc`, or use the controller's Back/Cancel button to cancel sampling. A capture is processed
+in memory to read the selected pixel; no screenshot file is saved or uploaded. Known game and virtual mouse
+cursor graphics are hidden for the sample so their pixels do not replace the colour underneath.
+
+In a supported regular browser, the corresponding button is **Pick from screen**. The browser handles this
+screen picker itself.
 
 ## The shared catalogue
 

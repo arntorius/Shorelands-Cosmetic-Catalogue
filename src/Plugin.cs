@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace ShorelandsCatalogue
 {
- [BepInPlugin("com.arntorius.shorelands.catalogue","Shorelands Catalogue","0.2.1")]
+ [BepInPlugin("com.arntorius.shorelands.catalogue","Shorelands Catalogue","0.3.0")]
  public sealed class CataloguePlugin:BaseUnityPlugin
  {
   internal static CataloguePlugin Instance;
@@ -50,7 +50,7 @@ namespace ShorelandsCatalogue
    {
     if(menu==null||hud==null||window==null){DestroyUi();TryBuild();}
     if(menu==null||hud==null)return;
-    if(!menu.gameObject.activeInHierarchy){hud.SetActive(false);if(window!=null&&window.IsOpen)window.Close();return;}
+    if(!menu.gameObject.activeInHierarchy){hud.SetActive(false);if(window!=null&&window.IsOpen)window.ForceClose();return;}
     PositionButton();
    }
    catch(Exception e){if(!warnedBuild){Logger.LogWarning("Catalogue HUD could not be built: "+e.GetType().Name+": "+e.Message);warnedBuild=true;}DestroyUi();}
@@ -125,7 +125,7 @@ namespace ShorelandsCatalogue
   void OnApplicationFocus(bool focused){if(!focused&&window!=null)window.LoseFocus();}
   void DestroyUi()
   {
-   if(window!=null){window.Close();Destroy(window.gameObject);window=null;}
+   if(window!=null){window.ForceClose();Destroy(window.gameObject);window=null;}
    if(hud!=null)Destroy(hud);if(icon!=null)Destroy(icon);if(iconTexture!=null)Destroy(iconTexture);
    hud=null;icon=null;iconTexture=null;menu=null;
   }
