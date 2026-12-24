@@ -50,4 +50,27 @@ browser.ColourPickResult(7,"';alert(1)",0);
 Check(Native.Scripts.Last().Contains("hex:null,code:2")&&!Native.Scripts.Last().Contains("alert"),"invalid colours cannot inject browser scripts");
 Message(4508,"ShorelandsCatalogue:cancel-colour:7:2");
 Check(cancelled==7,"closing a colour editor cancels the matching game picker");
-Console.WriteLine("ALL 14 BROWSER REGRESSIONS PASSED");
+void Navigate(string value)
+{
+ var pointer=Marshal.StringToCoTaskMemUTF8(value);var memory=Marshal.AllocHGlobal(Marshal.SizeOf<Native.Request>());
+ try{Marshal.StructureToPtr(new Native.Request{Browser=1,Url=pointer},memory,false);typeof(Browser).GetMethod("Dispatch",flags)!.Invoke(browser,new object[]{new Native.CallbackMessage{Id=4503,Size=Marshal.SizeOf<Native.Request>(),Data=memory}});}finally{Marshal.FreeHGlobal(memory);Marshal.FreeCoTaskMem(pointer);}
+}
+const string download="https://cosmikoi-catalogue.netlify.app/downloads/ShorelandsCosmikoiAnalysis-0.3.1.zip";
+int openBefore=UnityEngine.Application.Opened.Count;
+Navigate(download);Check(Native.LastAllowed==false&&UnityEngine.Application.Opened.Last()==download,"same-origin ZIP downloads are handed to the default browser");
+Check((bool)typeof(Browser).GetField("pageReady",flags)!.GetValue(browser)!,"handing off a ZIP keeps the catalogue and statue bridge ready");
+Message(4521,download);Check(UnityEngine.Application.Opened.Count==openBefore+2&&UnityEngine.Application.Opened.Last()==download,"new-window download links work with the Steam HTML callback");
+Navigate("https://cosmikoi-catalogue.netlify.app/?category=Wisps");Check(Native.LastAllowed==true,"regular catalogue navigation stays inside the game");
+Check(Layout.DownloadRequest(download,"https://cosmikoi-catalogue.netlify.app")&&!Layout.DownloadRequest("https://other.test/downloads/a.zip","https://cosmikoi-catalogue.netlify.app")&&!Layout.DownloadRequest("file:///downloads/a.zip","https://cosmikoi-catalogue.netlify.app"),"download routing accepts only HTTPS files on the configured catalogue origin");
+Message(4506,"https://cosmikoi-catalogue.netlify.app/");
+var backResults=new List<bool>();browser.BackHandled+=value=>backResults.Add(value);int beforeBack=Native.Scripts.Count;
+Check(browser.RequestBack()&&Native.Scripts.Count==beforeBack+1,"back requests ask the loaded website before closing the overlay");string backScript=Native.Scripts.Last();
+Check(browser.RequestBack()&&Native.Scripts.Count==beforeBack+1,"repeated back calls while waiting do not close two levels");
+Message(4508,"ShorelandsCatalogue:back-root:999:1");Check(backResults.Count==0,"unrelated back replies cannot close the overlay");
+Message(4508,"ShorelandsCatalogue:back-handled:1:1");Check(backResults.SequenceEqual(new[]{true}),"a handled detail back keeps the native overlay open");
+Message(4508,"ShorelandsCatalogue:back-root:1:2");Check(backResults.Count==1,"duplicate back replies are ignored");
+Check(browser.RequestBack(),"a second button press can ask for the next level");Message(4508,"ShorelandsCatalogue:back-root:1:3");Check(backResults.Count==1,"late replies from the previous press are ignored");Message(4508,"ShorelandsCatalogue:back-root:2:4");Check(backResults.SequenceEqual(new[]{true,false}),"only an explicit root reply requests closing the native overlay");
+browser.RequestBack();browser.Hide();Message(4508,"ShorelandsCatalogue:back-root:3:5");Check(backResults.Count==2,"hiding the overlay cancels old replies before a later reopening");
+browser.RequestBack();UnityEngine.Time.Now=3;Field("initialized",true);browser.Tick();Check(backResults.Last()&&browser.Status.Contains("timed out"),"a missing page reply keeps the overlay open and offers retry or X");
+if(args.Length==1)File.WriteAllText(args[0],backScript);
+Console.WriteLine("ALL BROWSER REGRESSIONS PASSED");

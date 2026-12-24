@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace ShorelandsCatalogue
 {
- [BepInPlugin("com.arntorius.shorelands.catalogue","Shorelands Catalogue","0.3.1")]
+ [BepInPlugin("com.arntorius.shorelands.catalogue","Shorelands Catalogue","0.3.3")]
  public sealed class CataloguePlugin:BaseUnityPlugin
  {
   internal static CataloguePlugin Instance;
@@ -72,7 +72,7 @@ namespace ShorelandsCatalogue
    }
    var art=CatalogueWindow.Child("CatalogueIcon",hud.transform);art.anchorMin=art.anchorMax=new Vector2(.5f,.5f);art.sizeDelta=new Vector2(16,14);var picture=art.gameObject.AddComponent<Image>();picture.sprite=icon;picture.raycastTarget=false;
    var root=new GameObject("CosmikoiCatalogueWindow",typeof(RectTransform));window=root.AddComponent<CatalogueWindow>();window.Build(browser,font);
-   button.onClick.AddListener(()=>{if(window.IsOpen)window.Close();else window.Show();if(UnityEngine.EventSystems.EventSystem.current!=null)UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);});
+   button.onClick.AddListener(()=>{if(window.IsOpen)window.ForceClose();else window.Show();if(UnityEngine.EventSystems.EventSystem.current!=null)UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);});
    warnedBuild=false;PositionButton();Logger.LogInfo("Catalogue button added to the top-right HUD.");
   }
   static Box Bounds(RectTransform transform,Transform parent)

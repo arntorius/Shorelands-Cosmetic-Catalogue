@@ -46,4 +46,8 @@ Check(pointer.Press(-1,0)&&pointer.Press(-1,1),"physical mouse supports multiple
 pointer.Clear(button=>releases.Add(button));
 Check(releases.Count==2&&!pointer.Any,"focus loss releases every held browser button");
 Check(pointer.Press(1000,0)&&pointer.Release(1000,0),"clicks still work after closing or changing input source");
+Check(Layout.DownloadRequest(home+"/downloads/ShorelandsCosmikoiAnalysis-0.3.1.zip",home),"analysis ZIP is routed to the system browser");
+foreach(var target in new[]{home+"/api/catalog",home+"/downloads/file.txt",home+"/downloads/../api/archive.zip","https://other.test/downloads/a.zip","https://user@cosmikoi-catalogue.netlify.app/downloads/a.zip"})Check(!Layout.DownloadRequest(target,home),"non-download or foreign URL is not classified as a catalogue download: "+target);
+Check(Layout.BackHandledTitle("ShorelandsCatalogue:back-handled:12:8",out var back)&&back==12&&Layout.BackRootTitle("ShorelandsCatalogue:back-root:13:9",out back)&&back==13,"back replies preserve request IDs and distinguish a handled page layer from the root");
+foreach(var title in new[]{"ShorelandsCatalogue:back-root:-1:1","ShorelandsCatalogue:back-root:1:bad","ShorelandsCatalogue:back-root:1:2:3"})Check(!Layout.BackRootTitle(title,out back),"invalid back replies are rejected: "+title);
 Console.WriteLine("ALL POINTER AND BRIDGE CHECKS PASSED");

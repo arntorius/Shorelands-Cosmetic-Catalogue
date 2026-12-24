@@ -47,7 +47,8 @@ other top-right buttons, including buttons added by other mods.
 | Bottom-right corner | Resize the window. |
 | `Reload` | Reload the catalogue, or retry after a browser error. |
 | `Open in browser` | Open the catalogue's home page in your regular browser. |
-| `X` or `Esc` | Close the window. |
+| `X` | Close the entire window. |
+| Circle / B / `Esc` | Go back one level; close the window when no detail or dialog is open. |
 | Search | Search by cosmetic name, ID or effect. Press Enter to open a cosmetic matched by its ID or an unambiguous name. |
 
 The game’s virtual controller cursor uses the same pointer events as the normal mouse, including button
@@ -138,6 +139,7 @@ and saving catalogue edits are separate from the game's server protocol.
 
 Closing the window hides it; the browser stays loaded and may continue background requests until the game
 exits. External HTTPS links and email links can open in your regular browser or email application.
+ZIP downloads open in your default browser; the in-game catalogue stays open.
 
 ## Known limitations
 
@@ -175,3 +177,4 @@ The compiled plugin is written to `src\bin\Release\ShorelandsCatalogue.dll`. For
 copy it into `BepInEx\plugins\ShorelandsCatalogue` alongside the browser integration library and notice files
 from a mod release. Game and BepInEx assemblies are referenced from your installation and are not included
 in this repository.
+

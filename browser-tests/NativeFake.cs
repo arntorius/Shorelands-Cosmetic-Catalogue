@@ -30,7 +30,7 @@ namespace ShorelandsCatalogue
   internal static void SteamAPI_ISteamHTMLSurface_Reload(IntPtr surface,uint browser){}
   internal static void SteamAPI_ISteamHTMLSurface_SetBackgroundMode(IntPtr surface,uint browser,bool background){}
   internal static void SteamAPI_ISteamHTMLSurface_SetKeyFocus(IntPtr surface,uint browser,bool focus){}
-  internal static void SteamAPI_ISteamHTMLSurface_AllowStartRequest(IntPtr surface,uint browser,bool allowed){}
+  internal static bool? LastAllowed;internal static void SteamAPI_ISteamHTMLSurface_AllowStartRequest(IntPtr surface,uint browser,bool allowed){LastAllowed=allowed;}
   internal static void SteamAPI_ISteamHTMLSurface_JSDialogResponse(IntPtr surface,uint browser,bool accepted){}
   internal static void SteamAPI_ISteamHTMLSurface_FileLoadDialogResponse(IntPtr surface,uint browser,IntPtr paths){}
   internal static void SteamAPI_ISteamHTMLSurface_MouseMove(IntPtr surface,uint browser,int x,int y){}
@@ -55,5 +55,5 @@ namespace ShorelandsCatalogue
   }
  }
 }
-namespace UnityEngine{internal static class Time{internal static double realtimeSinceStartupAsDouble=>0;}internal static class Application{internal static void OpenURL(string address){}}}
+namespace UnityEngine{internal static class Time{internal static double Now;internal static double realtimeSinceStartupAsDouble=>Now;}internal static class Application{internal static readonly System.Collections.Generic.List<string> Opened=new System.Collections.Generic.List<string>();internal static void OpenURL(string address){Opened.Add(address);}}}
 namespace ShorelandsCatalogue{internal static class FilePicker{internal static string Open()=>null;}}

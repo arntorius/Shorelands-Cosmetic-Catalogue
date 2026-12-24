@@ -28,14 +28,15 @@ namespace ShorelandsCatalogue
   InputSystemUIInputModule uiInput;
   readonly PointerButtons pointerButtons=new PointerButtons();
   readonly List<KeyValuePair<Key,uint>> keys=new List<KeyValuePair<Key,uint>>();
-  bool focused,sendWasEnabled;
+  bool focused,sendWasEnabled;int backFrame=-1;
+  internal static int GameBackFrame=-1;
   public static bool BrowserFocused {get;private set;}
   GameManager focusGame;
   Vector2 preferredSize;
   public bool IsOpen=>gameObject.activeSelf;
   internal void Build(Browser backend,TMP_FontAsset font)
   {
-   catalogueFont=font;browser=backend;browser.PickColourRequested+=BeginColourPick;browser.PickColourCancelled+=CancelColourPick;browser.Paint+=OnPaint;browser.FocusChanged+=OnFocus;
+   catalogueFont=font;browser=backend;browser.BackHandled+=OnBackHandled;browser.PickColourRequested+=BeginColourPick;browser.PickColourCancelled+=CancelColourPick;browser.Paint+=OnPaint;browser.FocusChanged+=OnFocus;
    var canvas=gameObject.AddComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=250;
    gameObject.AddComponent<GraphicRaycaster>();
    panel=Child("CataloguePanel",transform);panel.anchorMin=panel.anchorMax=panel.pivot=new Vector2(.5f,.5f);
@@ -46,11 +47,11 @@ namespace ShorelandsCatalogue
    var title=Label("Title",bar,font,"Cosmikoi Catalogue",17);title.rectTransform.anchorMin=Vector2.zero;title.rectTransform.anchorMax=Vector2.one;title.rectTransform.offsetMin=new Vector2(12,0);title.rectTransform.offsetMax=new Vector2(-310,0);
    MakeButton("Reload",bar,font,80,-218,()=>browser.Reload());
    MakeButton("Open in browser",bar,font,130,-132,()=>Application.OpenURL(CataloguePlugin.HomeUrl));
-   MakeButton("X",bar,font,32,-3,Close);
+   MakeButton("X",bar,font,32,-3,ForceClose);
    view=Child("Browser",panel);view.anchorMin=Vector2.zero;view.anchorMax=Vector2.one;view.offsetMin=new Vector2(1,24);view.offsetMax=new Vector2(-1,-39);
    image=view.gameObject.AddComponent<RawImage>();image.color=Color.white;image.uvRect=new Rect(0,1,1,-1);
    var pointer=view.gameObject.AddComponent<BrowserPointer>();pointer.Window=this;
-   status=Label("Status",panel,font,"Click inside the catalogue to type. Esc closes this window.",13);status.rectTransform.anchorMin=Vector2.zero;status.rectTransform.anchorMax=new Vector2(1,0);status.rectTransform.pivot=new Vector2(.5f,0);status.rectTransform.sizeDelta=new Vector2(-18,23);status.rectTransform.anchoredPosition=new Vector2(0,0);
+   status=Label("Status",panel,font,"Circle / Esc: back one level. Drag the corner to resize.",13);status.rectTransform.anchorMin=Vector2.zero;status.rectTransform.anchorMax=new Vector2(1,0);status.rectTransform.pivot=new Vector2(.5f,0);status.rectTransform.sizeDelta=new Vector2(-18,23);status.rectTransform.anchoredPosition=new Vector2(0,0);
    var resize=Child("Resize",panel);resize.anchorMin=resize.anchorMax=new Vector2(1,0);resize.pivot=new Vector2(1,0);resize.sizeDelta=new Vector2(18,18);var resizeImage=resize.gameObject.AddComponent<Image>();resizeImage.color=new Color32(112,127,144,255);resize.gameObject.AddComponent<WindowResize>().Target=panel;
    for(int i=0;i<26;i++)keys.Add(new KeyValuePair<Key,uint>(Key.A+i,(uint)(65+i)));
    var digits=new[]{Key.Digit0,Key.Digit1,Key.Digit2,Key.Digit3,Key.Digit4,Key.Digit5,Key.Digit6,Key.Digit7,Key.Digit8,Key.Digit9};for(int i=0;i<digits.Length;i++)keys.Add(new KeyValuePair<Key,uint>(digits[i],(uint)(48+i)));
@@ -73,7 +74,19 @@ namespace ShorelandsCatalogue
   {
    gameObject.SetActive(true);EscapeMenus.Opened(this);ClampPanel();Canvas.ForceUpdateCanvases();SizeBrowser();browser.Open((uint)Mathf.Max(1,view.rect.width),(uint)Mathf.Max(1,view.rect.height));
   }
-  public void Close(){if(colourPicker!=null&&colourPicker.gameObject.activeSelf){colourPicker.Cancel();return;}ForceClose();}
+  public void Close()
+  {
+   if(!IsOpen)return;EscapeMenus.Opened(this);if(backFrame==Time.frameCount)return;backFrame=Time.frameCount;
+   typeof(SettingsMenu).GetField("escapeUsedOnFrame",BindingFlags.Static|BindingFlags.NonPublic)?.SetValue(null,Time.frameCount);
+   if(colourPicker!=null&&colourPicker.gameObject.activeSelf){colourPicker.Cancel();return;}
+   if(browser==null||!browser.RequestBack())ForceClose();
+  }
+  void OnBackHandled(bool handled){if(IsOpen&&!handled)ForceClose();}
+  bool CanHandleBack()
+  {
+   if(GameBackFrame==Time.frameCount||typeof(SettingsMenu).GetField("escapeUsedOnFrame",BindingFlags.Static|BindingFlags.NonPublic)?.GetValue(null) is int used&&used==Time.frameCount)return false;
+   var menus=typeof(EscapeMenus).GetField("open",BindingFlags.Static|BindingFlags.NonPublic)?.GetValue(null) as IList<IMenu>;return menus==null||menus.Count==0||ReferenceEquals(menus[menus.Count-1],this);
+  }
   internal void ForceClose(){colourPicker?.Cancel();SetFocus(false);if(browser!=null)browser.Hide();EscapeMenus.Closed(this);gameObject.SetActive(false);}
   void ClampPanel()
   {
@@ -87,14 +100,14 @@ namespace ShorelandsCatalogue
    var keyboard=Keyboard.current;
    if(colourPicker!=null&&colourPicker.gameObject.activeSelf)
    {
-    if(keyboard!=null&&keyboard.escapeKey.wasPressedThisFrame||UnityEngine.InputSystem.Gamepad.current?.buttonEast.wasPressedThisFrame==true)
+    if(CanHandleBack()&&(keyboard!=null&&keyboard.escapeKey.wasPressedThisFrame||UnityEngine.InputSystem.Gamepad.current?.buttonEast.wasPressedThisFrame==true))
     {
-     typeof(SettingsMenu).GetField("escapeUsedOnFrame",BindingFlags.Static|BindingFlags.NonPublic)?.SetValue(null,Time.frameCount);colourPicker.Cancel();
+     Close();
     }
     return;
    }
    if(subscribed!=keyboard){if(subscribed!=null)subscribed.onTextInput-=OnText;subscribed=keyboard;if(subscribed!=null)subscribed.onTextInput+=OnText;}
-   if(keyboard!=null&&keyboard.escapeKey.wasPressedThisFrame){typeof(SettingsMenu).GetField("escapeUsedOnFrame",BindingFlags.Static|BindingFlags.NonPublic)?.SetValue(null,Time.frameCount);Close();return;}
+   if(CanHandleBack()&&(keyboard!=null&&keyboard.escapeKey.wasPressedThisFrame||Gamepad.current?.buttonEast.wasPressedThisFrame==true)){Close();return;}
    UpdateUiFocus();
    var selected=EventSystem.current?.currentSelectedGameObject;
    if(focused&&selected!=null&&!selected.transform.IsChildOf(transform))SetFocus(false);
@@ -107,7 +120,7 @@ namespace ShorelandsCatalogue
      if(key.wasReleasedThisFrame)browser.Key(pair.Value,modifiers,false);
     }
    }
-   var text=browser.Status;if(text.Length==0)text=focused?"Catalogue input active. Esc closes this window.":"Click inside the catalogue to type. The game remains visible.";
+   var text=browser.Status;if(text.Length==0)text=focused?"Catalogue input active. Circle / Esc goes back one level.":"Click inside the catalogue to type. The game remains visible.";
    if(status.text!=text)status.text=text;
   }
   int Modifiers(){var k=Keyboard.current;if(k==null)return 0;return(k.altKey.isPressed?1:0)|(k.ctrlKey.isPressed?2:0)|(k.shiftKey.isPressed?4:0);}
@@ -183,7 +196,12 @@ namespace ShorelandsCatalogue
    Marshal.Copy(pointer,pixels,0,size);texture.LoadRawTextureData(pixels);texture.Apply(false,false);
   }
   void OnDisable(){colourPicker?.Cancel();ReleasePointers();if(outsideClick!=null)outsideClick.performed-=OutsideClick;outsideClick=null;uiInput=null;OnFocus(false);EscapeMenus.Closed(this);if(subscribed!=null){subscribed.onTextInput-=OnText;subscribed=null;}}
-  void OnDestroy(){OnFocus(false);EscapeMenus.Closed(this);if(browser!=null){browser.PickColourRequested-=BeginColourPick;browser.PickColourCancelled-=CancelColourPick;browser.Paint-=OnPaint;browser.FocusChanged-=OnFocus;}if(texture!=null)Destroy(texture);}
+  void OnDestroy(){OnFocus(false);EscapeMenus.Closed(this);if(browser!=null){browser.BackHandled-=OnBackHandled;browser.PickColourRequested-=BeginColourPick;browser.PickColourCancelled-=CancelColourPick;browser.Paint-=OnPaint;browser.FocusChanged-=OnFocus;}if(texture!=null)Destroy(texture);}
+ }
+ [HarmonyPatch(typeof(EscapeMenus),"CloseTop")]
+ internal static class CatalogueBackFramePatch
+ {
+  [HarmonyPostfix]static void After(bool __result){if(__result)CatalogueWindow.GameBackFrame=Time.frameCount;}
  }
  [HarmonyPatch(typeof(GameManager),"TextFieldFocused")]
  internal static class CatalogueTypingPatch

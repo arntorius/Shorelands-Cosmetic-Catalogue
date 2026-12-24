@@ -12,13 +12,14 @@ namespace ShorelandsCatalogue
   int pipe;
   uint handle,width=1000,height=650;
   ulong pending;
-  int selectedCosmetic=-1,queuedCosmetic=-1;
+  int selectedCosmetic=-1,queuedCosmetic=-1,backSequence,backPending;double backDeadline;
   bool pageReady;
   bool initialized,surfaceReady,visible;
   double deadline,nextPump;
   public event Action<IntPtr,uint,uint> Paint;
   public event Action<bool> FocusChanged;
   public event Action<int> CosmeticSelected;
+  public event Action<bool> BackHandled;
   public event Action<int> PickColourRequested;
   public event Action<int> PickColourCancelled;
   public string Status {get;private set;}="Ready";
@@ -48,19 +49,20 @@ namespace ShorelandsCatalogue
      if(pipe==0||surface==IntPtr.Zero)throw new InvalidOperationException("Steam HTML Surface is not available in this Steam session.");
     }
     if(!surfaceReady){if(!Native.SteamAPI_ISteamHTMLSurface_Init(surface))throw new InvalidOperationException("Steam HTML Surface could not initialize.");surfaceReady=true;}
-    pending=Native.SteamAPI_ISteamHTMLSurface_CreateBrowser(surface,"ShorelandsCatalogue/0.3.1","");
+    pending=Native.SteamAPI_ISteamHTMLSurface_CreateBrowser(surface,"ShorelandsCatalogue/0.3.3","");
     if(pending==0)throw new InvalidOperationException("Steam did not create a browser.");
     deadline=Time.realtimeSinceStartupAsDouble+25;Status="Connecting…";
    }
    catch(Exception e){Status=e.Message;log("Browser startup: "+e.GetType().Name+": "+e.Message);pending=0;}
   }
-  public void Hide(){visible=false;Focus(false);if(handle!=0)Native.SteamAPI_ISteamHTMLSurface_SetBackgroundMode(surface,handle,true);}
+  public void Hide(){backPending=0;visible=false;Focus(false);if(handle!=0)Native.SteamAPI_ISteamHTMLSurface_SetBackgroundMode(surface,handle,true);}
   public void Resize(uint w,uint h){if(!Layout.ValidSize(w,h))return;width=w;height=h;if(handle!=0)Native.SteamAPI_ISteamHTMLSurface_SetSize(surface,handle,w,h);}
-  public void Reload(){if(handle!=0){queuedCosmetic=selectedCosmetic;pageReady=false;Status="Loading…";Native.SteamAPI_ISteamHTMLSurface_Reload(surface,handle);}else Open(width,height);}
+  public void Reload(){backPending=0;if(handle!=0){queuedCosmetic=selectedCosmetic;pageReady=false;Status="Loading…";Native.SteamAPI_ISteamHTMLSurface_Reload(surface,handle);}else Open(width,height);}
   public void Tick()
   {
    if(!initialized||surface==IntPtr.Zero)return;
    var now=Time.realtimeSinceStartupAsDouble;
+   if(backPending!=0&&now>backDeadline){backPending=0;Status="Back request timed out. Retry, or use X to close the window.";BackHandled?.Invoke(true);}
    if(pending!=0&&now>deadline){pending=0;Status="The browser did not respond. Use Reload to retry.";}
    if(now<nextPump)return;nextPump=now+(visible?0.05:0.2);
    try
@@ -98,6 +100,7 @@ namespace ShorelandsCatalogue
      if(message.Size<Marshal.SizeOf<Native.Request>())return;
      var request=Marshal.PtrToStructure<Native.Request>(message.Data);var address=Native.Text(request.Url);
      if(Layout.CosmeticRequest(address,home,out var id)){Native.SteamAPI_ISteamHTMLSurface_AllowStartRequest(surface,handle,false);SelectedInCatalogue(id);break;}
+     if(Layout.DownloadRequest(address,home)){Native.SteamAPI_ISteamHTMLSurface_AllowStartRequest(surface,handle,false);External(address);break;}
      var allowed=Layout.AllowedUrl(address,home);
      if(allowed&&address!="about:blank")pageReady=false;Native.SteamAPI_ISteamHTMLSurface_AllowStartRequest(surface,handle,allowed);
      if(!allowed)External(address);
@@ -119,6 +122,8 @@ namespace ShorelandsCatalogue
       if(Layout.CosmeticTitle(title,out var titleId))SelectedInCatalogue(titleId);
       else if(Layout.ColourRequestTitle(title,out var colourRequest)){if(PickColourRequested!=null)PickColourRequested.Invoke(colourRequest);else ColourPickResult(colourRequest,null,1);}
       else if(Layout.ColourCancelTitle(title,out var cancelledRequest))PickColourCancelled?.Invoke(cancelledRequest);
+      else if(Layout.BackHandledTitle(title,out var handledRequest))FinishBack(handledRequest,true);
+      else if(Layout.BackRootTitle(title,out var rootRequest))FinishBack(rootRequest,false);
      }
      break;
     case 4507:case 4521:
@@ -155,6 +160,14 @@ namespace ShorelandsCatalogue
    var id=queuedCosmetic;queuedCosmetic=-1;
    Script("window.__shorelandsPendingCosmetic="+id.ToString(System.Globalization.CultureInfo.InvariantCulture)+";window.dispatchEvent(new CustomEvent('shorelands-select-cosmetic',{detail:{id:window.__shorelandsPendingCosmetic}}));");
   }
+  public bool RequestBack()
+  {
+   if(backPending!=0)return true;
+   if(handle==0||!pageReady)return false;
+   backSequence=backSequence==int.MaxValue?1:backSequence+1;backPending=backSequence;backDeadline=Time.realtimeSinceStartupAsDouble+2;
+   Script("(function(){var handled=false;try{if(typeof window.__shorelandsHandleBack==='function'){handled=window.__shorelandsHandleBack()===true;}else{var dialogs=document.querySelectorAll('dialog[open]');var dialog=dialogs.length?dialogs[dialogs.length-1]:null;if(dialog){var cancel=new Event('cancel',{cancelable:true});if(dialog.dispatchEvent(cancel))dialog.close();handled=true;}}}catch(error){handled=true;}window.__shorelandsBackSerial=((window.__shorelandsBackSerial||0)+1)>>>0;document.title='ShorelandsCatalogue:back-'+(handled?'handled:':'root:')+'"+backPending.ToString(System.Globalization.CultureInfo.InvariantCulture)+"'+':'+window.__shorelandsBackSerial;})();");return true;
+  }
+  void FinishBack(int request,bool handled){if(request!=backPending||backPending==0)return;backPending=0;BackHandled?.Invoke(handled);}
   public void ColourPickResult(int request,string hex,int code)
   {
    if(request<0)return;
@@ -183,7 +196,7 @@ namespace ShorelandsCatalogue
    Focus(false);
    try{if(surfaceReady&&surface!=IntPtr.Zero){if(handle!=0)Native.SteamAPI_ISteamHTMLSurface_RemoveBrowser(surface,handle);Native.SteamAPI_ISteamHTMLSurface_Shutdown(surface);}if(initialized)Native.SteamAPI_Shutdown();}
    catch(Exception e){log("Browser shutdown: "+e.GetType().Name);}
-   handle=0;pending=0;surface=IntPtr.Zero;initialized=false;surfaceReady=false;
+   backPending=0;handle=0;pending=0;surface=IntPtr.Zero;initialized=false;surfaceReady=false;
   }
  }
 }

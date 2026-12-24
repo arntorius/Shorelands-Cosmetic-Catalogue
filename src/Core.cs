@@ -31,6 +31,11 @@ namespace ShorelandsCatalogue
    if(!Uri.TryCreate(address,UriKind.Absolute,out var uri)||!Uri.TryCreate(home,UriKind.Absolute,out var origin))return false;
    return uri.Scheme==Uri.UriSchemeHttps && uri.UserInfo.Length==0 && uri.Host.Equals(origin.Host,StringComparison.OrdinalIgnoreCase) && uri.Port==origin.Port;
   }
+  public static bool DownloadRequest(string address,string home)
+  {
+   if(!AllowedUrl(address,home)||!Uri.TryCreate(address,UriKind.Absolute,out var uri)||uri.UserInfo.Length!=0)return false;
+   return uri.AbsolutePath.StartsWith("/downloads/",StringComparison.Ordinal)&&uri.AbsolutePath.EndsWith(".zip",StringComparison.OrdinalIgnoreCase);
+  }
   public static bool CosmeticRequest(string address,string home,out int id)
   {
    id=-1;
@@ -42,6 +47,8 @@ namespace ShorelandsCatalogue
    return int.TryParse(value,out id)&&id>=0;
   }
   public static bool CosmeticTitle(string title,out int id)=>SequencedTitle(title,"ShorelandsCatalogue:select:",out id);
+  public static bool BackHandledTitle(string title,out int request)=>SequencedTitle(title,"ShorelandsCatalogue:back-handled:",out request);
+  public static bool BackRootTitle(string title,out int request)=>SequencedTitle(title,"ShorelandsCatalogue:back-root:",out request);
   public static bool ColourRequestTitle(string title,out int request)=>SequencedTitle(title,"ShorelandsCatalogue:pick-colour:",out request);
   public static bool ColourCancelTitle(string title,out int request)=>SequencedTitle(title,"ShorelandsCatalogue:cancel-colour:",out request);
   static bool SequencedTitle(string title,string prefix,out int id)
