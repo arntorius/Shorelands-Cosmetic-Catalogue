@@ -13,6 +13,7 @@ namespace ShorelandsCatalogue
   uint handle,width=1000,height=650;
   ulong pending;
   int selectedCosmetic=-1,queuedCosmetic=-1,backSequence,backPending;double backDeadline;
+  string lastDownloadTitle;
   bool pageReady;
   bool initialized,surfaceReady,visible;
   double deadline,nextPump;
@@ -49,7 +50,7 @@ namespace ShorelandsCatalogue
      if(pipe==0||surface==IntPtr.Zero)throw new InvalidOperationException("Steam HTML Surface is not available in this Steam session.");
     }
     if(!surfaceReady){if(!Native.SteamAPI_ISteamHTMLSurface_Init(surface))throw new InvalidOperationException("Steam HTML Surface could not initialize.");surfaceReady=true;}
-    pending=Native.SteamAPI_ISteamHTMLSurface_CreateBrowser(surface,"ShorelandsCatalogue/0.3.3","");
+    pending=Native.SteamAPI_ISteamHTMLSurface_CreateBrowser(surface,"ShorelandsCatalogue/0.3.4","");
     if(pending==0)throw new InvalidOperationException("Steam did not create a browser.");
     deadline=Time.realtimeSinceStartupAsDouble+25;Status="Connecting…";
    }
@@ -57,7 +58,7 @@ namespace ShorelandsCatalogue
   }
   public void Hide(){backPending=0;visible=false;Focus(false);if(handle!=0)Native.SteamAPI_ISteamHTMLSurface_SetBackgroundMode(surface,handle,true);}
   public void Resize(uint w,uint h){if(!Layout.ValidSize(w,h))return;width=w;height=h;if(handle!=0)Native.SteamAPI_ISteamHTMLSurface_SetSize(surface,handle,w,h);}
-  public void Reload(){backPending=0;if(handle!=0){queuedCosmetic=selectedCosmetic;pageReady=false;Status="Loading…";Native.SteamAPI_ISteamHTMLSurface_Reload(surface,handle);}else Open(width,height);}
+  public void Reload(){lastDownloadTitle=null;backPending=0;if(handle!=0){queuedCosmetic=selectedCosmetic;pageReady=false;Status="Loading…";Native.SteamAPI_ISteamHTMLSurface_Reload(surface,handle);}else Open(width,height);}
   public void Tick()
   {
    if(!initialized||surface==IntPtr.Zero)return;
@@ -102,7 +103,7 @@ namespace ShorelandsCatalogue
      if(Layout.CosmeticRequest(address,home,out var id)){Native.SteamAPI_ISteamHTMLSurface_AllowStartRequest(surface,handle,false);SelectedInCatalogue(id);break;}
      if(Layout.DownloadRequest(address,home)){Native.SteamAPI_ISteamHTMLSurface_AllowStartRequest(surface,handle,false);External(address);break;}
      var allowed=Layout.AllowedUrl(address,home);
-     if(allowed&&address!="about:blank")pageReady=false;Native.SteamAPI_ISteamHTMLSurface_AllowStartRequest(surface,handle,allowed);
+     if(allowed&&address!="about:blank"){pageReady=false;lastDownloadTitle=null;}Native.SteamAPI_ISteamHTMLSurface_AllowStartRequest(surface,handle,allowed);
      if(!allowed)External(address);
      break;
     case 4504:pageReady=false;handle=0;pending=0;Status="Browser closed. Use Reload to reopen.";Focus(false);break;
@@ -111,7 +112,7 @@ namespace ShorelandsCatalogue
      if(message.Size>=16&&Layout.AllowedUrl(Native.Text(Marshal.ReadIntPtr(message.Data,8)),home))
      {
       pageReady=true;
-      Script("if(!window.__shorelandsBridge){window.__shorelandsBridge=true;var serial=0;window.addEventListener('shorelands-cosmetic-selected',function(e){var id=e.detail&&e.detail.id;if(Number.isInteger(id)&&id>=0&&id<=2147483647){serial=(serial+1)>>>0;document.title='ShorelandsCatalogue:select:'+id+':'+serial;}});window.addEventListener('shorelands-pick-colour',function(e){var id=e.detail&&e.detail.requestId;if(Number.isInteger(id)&&id>=0&&id<=2147483647){serial=(serial+1)>>>0;document.title='ShorelandsCatalogue:pick-colour:'+id+':'+serial;}});window.addEventListener('shorelands-cancel-colour-pick',function(e){var id=e.detail&&e.detail.requestId;if(Number.isInteger(id)&&id>=0&&id<=2147483647){serial=(serial+1)>>>0;document.title='ShorelandsCatalogue:cancel-colour:'+id+':'+serial;}});}window.__shorelandsFeatures={colourPicker:true};window.dispatchEvent(new Event('shorelands-bridge-ready')); ");
+      Script("if(!window.__shorelandsBridge){window.__shorelandsBridge=true;var serial=0;document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a||e.button!==0)return;try{var u=new URL(a.href,location.href);if(u.protocol!=='https:'||u.origin!==location.origin||u.username||u.password||u.pathname.indexOf('/downloads/')!==0||!(/\\.zip$/i).test(u.pathname))return;e.preventDefault();e.stopImmediatePropagation();serial=(serial+1)>>>0;document.title='ShorelandsCatalogue:download:'+encodeURIComponent(u.href)+':'+serial;}catch(error){}},true);window.addEventListener('shorelands-cosmetic-selected',function(e){var id=e.detail&&e.detail.id;if(Number.isInteger(id)&&id>=0&&id<=2147483647){serial=(serial+1)>>>0;document.title='ShorelandsCatalogue:select:'+id+':'+serial;}});window.addEventListener('shorelands-pick-colour',function(e){var id=e.detail&&e.detail.requestId;if(Number.isInteger(id)&&id>=0&&id<=2147483647){serial=(serial+1)>>>0;document.title='ShorelandsCatalogue:pick-colour:'+id+':'+serial;}});window.addEventListener('shorelands-cancel-colour-pick',function(e){var id=e.detail&&e.detail.requestId;if(Number.isInteger(id)&&id>=0&&id<=2147483647){serial=(serial+1)>>>0;document.title='ShorelandsCatalogue:cancel-colour:'+id+':'+serial;}});}window.__shorelandsFeatures={colourPicker:true};window.dispatchEvent(new Event('shorelands-bridge-ready')); ");
       SendSelection();
      }
      break;
@@ -119,7 +120,8 @@ namespace ShorelandsCatalogue
      if(pageReady&&message.Size>=16)
      {
       var title=Native.Text(Marshal.ReadIntPtr(message.Data,8));
-      if(Layout.CosmeticTitle(title,out var titleId))SelectedInCatalogue(titleId);
+      if(Layout.DownloadTitle(title,home,out var download)){if(title!=lastDownloadTitle){lastDownloadTitle=title;External(download);}}
+      else if(Layout.CosmeticTitle(title,out var titleId))SelectedInCatalogue(titleId);
       else if(Layout.ColourRequestTitle(title,out var colourRequest)){if(PickColourRequested!=null)PickColourRequested.Invoke(colourRequest);else ColourPickResult(colourRequest,null,1);}
       else if(Layout.ColourCancelTitle(title,out var cancelledRequest))PickColourCancelled?.Invoke(cancelledRequest);
       else if(Layout.BackHandledTitle(title,out var handledRequest))FinishBack(handledRequest,true);

@@ -36,6 +36,21 @@ namespace ShorelandsCatalogue
    if(!AllowedUrl(address,home)||!Uri.TryCreate(address,UriKind.Absolute,out var uri)||uri.UserInfo.Length!=0)return false;
    return uri.AbsolutePath.StartsWith("/downloads/",StringComparison.Ordinal)&&uri.AbsolutePath.EndsWith(".zip",StringComparison.OrdinalIgnoreCase);
   }
+  public static bool DownloadTitle(string title,string home,out string address)
+  {
+   address=null;
+   const string prefix="ShorelandsCatalogue:download:";
+   if(title==null||title.Length>4096||!title.StartsWith(prefix,StringComparison.Ordinal))return false;
+   var split=title.LastIndexOf(':');
+   if(split<=prefix.Length||split==title.Length-1||title.Length-split-1>10)return false;
+   var sequence=title.Substring(split+1);
+   foreach(var c in sequence)if(c<'0'||c>'9')return false;
+   if(!uint.TryParse(sequence,out var serial))return false;
+   string decoded;
+   try{decoded=Uri.UnescapeDataString(title.Substring(prefix.Length,split-prefix.Length));}catch(UriFormatException){return false;}
+   if(!DownloadRequest(decoded,home))return false;
+   address=decoded;return true;
+  }
   public static bool CosmeticRequest(string address,string home,out int id)
   {
    id=-1;

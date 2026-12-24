@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace ShorelandsCatalogue
 {
- [BepInPlugin("com.arntorius.shorelands.catalogue","Shorelands Catalogue","0.3.3")]
+ [BepInPlugin("com.arntorius.shorelands.catalogue","Shorelands Catalogue","0.3.4")]
  public sealed class CataloguePlugin:BaseUnityPlugin
  {
   internal static CataloguePlugin Instance;
