@@ -69,7 +69,7 @@ The statue and the in-game catalogue share their selected cosmetic:
   a message explaining this.
 
 Selecting a cosmetic in the in-game catalogue filters the statue's list to that cosmetic and highlights
-it if available. To withdraw or offer it, use the statue's normal buttons. This connection only works
+it if available. Selecting an item alone never withdraws it. This connection only works
 with the in-game catalogue window.
 
 ## Colours and the eyedropper
@@ -178,3 +178,7 @@ copy it into `BepInEx\plugins\ShorelandsCatalogue` alongside the browser integra
 from a mod release. Game and BepInEx assemblies are referenced from your installation and are not included
 in this repository.
 
+
+## Experimental Colour Builder
+
+Open your own statue, choose Colour Builder, then Sync my statue. Available quantities include the inventory and hotbar. Use duplicates allows up to four copies. Equip recipe asks for confirmation in the builder (Circle or Esc to cancel), then withdraws missing pieces one at a time. Already equipped CosmiKoi stay in place. Extra items of the same effect may change its colour or strength. Deposit all returns every CosmiKoi from the backpack and hotbar, including manually equipped items. Confirm in the builder or cancel with Circle or Esc. Stop prevents the next batch from being sent. Keep the statue and builder open. If interrupted, check your inventory before continuing; items already withdrawn stay equipped.

@@ -13,14 +13,14 @@ using UnityEngine;
 using UnityEngine.UI;
 namespace ShorelandsCatalogue
 {
- [BepInPlugin("com.arntorius.shorelands.catalogue","Shorelands Catalogue","0.3.4")]
+ [BepInPlugin("com.arntorius.shorelands.catalogue","Shorelands Catalogue","0.4.0")]
  public sealed class CataloguePlugin:BaseUnityPlugin
  {
   internal static CataloguePlugin Instance;
   static readonly FieldInfo StatueSearch=AccessTools.Field(typeof(OtherstoneStatueMenu),"searchField");
   static readonly FieldInfo StatueCounts=AccessTools.Field(typeof(OtherstoneStatueMenu),"counts");
   ConfigEntry<string> address;
-  Browser browser;
+  Browser browser;Recipe recipe;
   CatalogueWindow window;
   Button menu;
   GameObject hud;
@@ -36,14 +36,14 @@ namespace ShorelandsCatalogue
    address=Config.Bind("Catalogue","Website","https://cosmikoi-catalogue.netlify.app");
    if(!Uri.TryCreate(address.Value,UriKind.Absolute,out var url)||url.Scheme!="https"||url.UserInfo.Length!=0){Logger.LogWarning("Invalid catalogue website; using the default HTTPS address.");HomeUrl="https://cosmikoi-catalogue.netlify.app";}else HomeUrl=url.AbsoluteUri;
    browser=new Browser(Path.GetDirectoryName(Info.Location),HomeUrl,message=>Logger.LogWarning(message));
-   browser.CosmeticSelected+=FindAtStatue;
+   browser.CosmeticSelected+=FindAtStatue;recipe=new Recipe(browser);
    harmony=new Harmony("com.arntorius.shorelands.catalogue");harmony.PatchAll(typeof(CataloguePlugin).Assembly);
    Logger.LogInfo("Catalogue test mod loaded. Waiting for the game HUD.");
   }
   void Update()
   {
    if(browser==null)return;
-   browser.Tick();
+   browser.Tick();recipe?.Tick();
    var now=Time.realtimeSinceStartupAsDouble;
    if(now<nextScan)return;nextScan=now+.5;
    try
