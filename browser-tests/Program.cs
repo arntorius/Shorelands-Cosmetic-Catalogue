@@ -55,6 +55,16 @@ void Navigate(string value)
  var pointer=Marshal.StringToCoTaskMemUTF8(value);var memory=Marshal.AllocHGlobal(Marshal.SizeOf<Native.Request>());
  try{Marshal.StructureToPtr(new Native.Request{Browser=1,Url=pointer},memory,false);typeof(Browser).GetMethod("Dispatch",flags)!.Invoke(browser,new object[]{new Native.CallbackMessage{Id=4503,Size=Marshal.SizeOf<Native.Request>(),Data=memory}});}finally{Marshal.FreeHGlobal(memory);Marshal.FreeCoTaskMem(pointer);}
 }
+foreach(var repo in new[]{"arntorius/ShorelandsMods---Comfort-Modpack","zerfl/ShorelandsMods","zerfl/ShorelandsBillboard"}){
+ var url="https://github.com/"+repo;
+ var command="ShorelandsCatalogue:github:"+Uri.EscapeDataString(url)+":12";
+ var count=UnityEngine.Application.Opened.Count;
+ Message(4508,command);Message(4508,command);
+ Check(UnityEngine.Application.Opened.Count==count+1&&UnityEngine.Application.Opened.Last()==url,"one external handoff: "+repo);
+ Check((bool)typeof(Browser).GetField("pageReady",flags)!.GetValue(browser)!,"overlay remains ready");
+}
+foreach(var url in new[]{"https://github.com.example.com/a/b","http://github.com/a/b","https://github.com:123/a/b","https://github.com@other.example/a/b","file:///test"})
+ Check(!Layout.GitHubTitle("ShorelandsCatalogue:github:"+Uri.EscapeDataString(url)+":3",out _),"reject invalid origin");
 const string download="https://cosmikoi-catalogue.netlify.app/downloads/ShorelandsCosmikoiAnalysis-0.3.1.zip";
 int openBefore=UnityEngine.Application.Opened.Count;
 Navigate(download);Check(Native.LastAllowed==false&&UnityEngine.Application.Opened.Last()==download,"same-origin ZIP downloads are handed to the default browser");

@@ -38,8 +38,21 @@ namespace ShorelandsCatalogue
   }
   public static bool DownloadTitle(string title,string home,out string address)
   {
+   if(!ReadAddressTitle(title,"ShorelandsCatalogue:download:",out address))return false;
+   if(DownloadRequest(address,home))return true;
+   address=null;return false;
+  }
+  public static bool GitHubTitle(string title,out string address)
+  {
+   if(!ReadAddressTitle(title,"ShorelandsCatalogue:github:",out address))return false;
+   if(Uri.TryCreate(address,UriKind.Absolute,out var uri)&&uri.Scheme==Uri.UriSchemeHttps&&uri.IsDefaultPort&&uri.UserInfo.Length==0&&uri.Host.Equals("github.com",StringComparison.OrdinalIgnoreCase)&&address.StartsWith("https://github.com/",StringComparison.OrdinalIgnoreCase)){
+    address=uri.AbsoluteUri;return true;
+   }
+   address=null;return false;
+  }
+  static bool ReadAddressTitle(string title,string prefix,out string address)
+  {
    address=null;
-   const string prefix="ShorelandsCatalogue:download:";
    if(title==null||title.Length>4096||!title.StartsWith(prefix,StringComparison.Ordinal))return false;
    var split=title.LastIndexOf(':');
    if(split<=prefix.Length||split==title.Length-1||title.Length-split-1>10)return false;
@@ -48,7 +61,6 @@ namespace ShorelandsCatalogue
    if(!uint.TryParse(sequence,out var serial))return false;
    string decoded;
    try{decoded=Uri.UnescapeDataString(title.Substring(prefix.Length,split-prefix.Length));}catch(UriFormatException){return false;}
-   if(!DownloadRequest(decoded,home))return false;
    address=decoded;return true;
   }
   public static bool CosmeticRequest(string address,string home,out int id)
